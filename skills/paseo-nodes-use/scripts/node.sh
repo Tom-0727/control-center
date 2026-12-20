@@ -4,7 +4,7 @@
 #   node.sh <节点> <paseo 子命令...>   解析节点、核对 serverId 后带凭据调用 paseo
 set -euo pipefail
 
-DEPLOY_DIR="${PASEO_DEPLOY_DIR:-/home/ubuntu/paseo-deployment}"
+DEPLOY_DIR="${PASEO_DEPLOY_DIR:-$HOME/paseo-deployment}"
 REGISTRY="$DEPLOY_DIR/relay-allowed-hosts.json"
 PRIVATE="$DEPLOY_DIR/.private"
 
