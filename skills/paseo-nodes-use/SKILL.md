@@ -1,6 +1,6 @@
 ---
 name: paseo-nodes-use
-description: 通过 Paseo 控制已连接的节点（机器）。当用户按机器名称或别名（如 Lenovo、VM-SG:2c-2g、入口服务器）要求查看节点、在某台机器上运行 agent 任务、查看或干预任务、或在节点上执行 shell 命令时使用。
+description: 通过 Paseo 控制已连接的节点（机器）。当用户按节点名称或别名要求查看节点、在某台机器上运行 agent 任务、查看或干预任务、或在节点上执行 shell 命令时使用。
 ---
 
 # Paseo 节点控制

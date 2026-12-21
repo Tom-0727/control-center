@@ -1,8 +1,8 @@
 # control-center
 
-部署在远端入口服务器（`VM-SG:2c-4g`）、依托 Paseo 生态的多节点控制与 AI 偏好同步服务。
+部署在远端控制中心节点、依托 Paseo 生态的多节点控制与 AI 偏好同步服务。
 
-- **开发与运行位置**：直接在 `VM-SG:2c-4g` 单点开发并运行（推送 GitHub 备份）；仓库内不存放运行态数据或凭据。
+- **开发与运行位置**：在控制中心节点单点开发并运行；仓库内不存放运行态数据或凭据。
 - **运行态与凭据**：
   - `nodes-skills-manage` 快照与状态目录：`CONTROL_CENTER_STATE_DIR`（默认 `~/.local/state/control-center`）下的 `nodes-skills-manage/`。
   - Paseo 节点清单与配对凭据：`PASEO_DEPLOY_DIR`（默认 `~/paseo-deployment`）。
@@ -27,5 +27,5 @@ npm run test:minimax-tts-shim
 更新插件后在控制中心执行：
 
 ```bash
-skills/paseo-nodes-use/scripts/node.sh vm-2c-4g plugin reload nodes-skills-manage --json
+skills/paseo-nodes-use/scripts/node.sh <control-center-node> plugin reload nodes-skills-manage --json
 ```

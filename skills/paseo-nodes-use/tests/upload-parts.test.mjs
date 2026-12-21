@@ -39,7 +39,7 @@ test('parts reassemble in order and grow on a fast link', async () => {
 });
 
 test('a distant node settles on parts within twice the target duration', async () => {
-  // Lenovo-like: ~2 s per request before data flows, ~600 KB/s afterwards.
+  // High-latency link: ~2 s per request before data flows, ~600 KB/s afterwards.
   const node = daemon({ bytesPerMs: 600, overheadMs: 2000 });
   const parts = await uploadInParts(payload(6 * 1024 * 1024), { upload: node.upload, name: 'nsm-x',
     partTimeoutMs: 60000, now: node.now });
