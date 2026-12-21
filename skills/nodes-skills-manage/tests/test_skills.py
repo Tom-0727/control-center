@@ -148,6 +148,33 @@ class SkillsTests(unittest.TestCase):
         self.run_cmd('link', '--apply')
         self.assertTrue((self.manager.claude / 'review').is_symlink())
 
+    def test_tool_links_for_gemini_and_agents_md(self):
+        self.make_skill(self.source)
+        (self.home / '.codex').mkdir()
+        (self.home / '.gemini').mkdir()
+        (self.home / '.agents').mkdir()
+        (self.home / '.agents/AGENTS.md').write_text('# Node rules\n')
+        result = self.sync('--apply')
+        self.assertTrue(result['applied'])
+        self.assertEqual((self.home / '.gemini/config/skills').resolve(), self.manager.root.resolve())
+        self.assertEqual((self.home / '.gemini/config/AGENTS.md').resolve(), self.manager.agents_md.resolve())
+        self.assertEqual((self.home / '.codex/AGENTS.md').resolve(), self.manager.agents_md.resolve())
+        self.assertEqual((self.home / '.claude/CLAUDE.md').resolve(), self.manager.agents_md.resolve())
+        inv = self.manager.inventory()
+        self.assertEqual(len(inv['tool_links']), 4)
+        self.assertTrue(all(item['status'] == 'ok' for item in inv['tool_links']))
+        # Idempotent on second run
+        again = self.sync('--apply')
+        self.assertFalse(again['applied'])
+        self.assertEqual(again['actions'], [])
+        # Local file conflict on AGENTS.md link blocks without overwriting
+        (self.home / '.codex/AGENTS.md').unlink()
+        (self.home / '.codex/AGENTS.md').write_text('custom file')
+        conflict = self.run_cmd('link', '--apply')
+        self.assertFalse(conflict['applied'])
+        self.assertTrue(conflict['conflicts'])
+        self.assertEqual((self.home / '.codex/AGENTS.md').read_text(), 'custom file')
+
     def test_corrupt_state_and_non_flat_source_fail_closed(self):
         self.make_skill(self.source / 'nested')
         with self.assertRaisesRegex(ValueError, 'Non-flat'):

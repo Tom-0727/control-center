@@ -103,10 +103,13 @@ def compare(config, inventory):
         for row in details['skills']:
             if row['skill'] and row['name'] not in expected and inventory.get('managed', {}).get(row['name'], {}).get('scope') != 'common':
                 extras.append({'name': row['name'], 'path': row['path'], 'scope': row['scope']})
-    return {'skills': rows, 'node_skills': extras, 'consistent': all(r['status'] == 'consistent' for r in rows)}
+    tool_links = inventory.get('tool_links', [])
+    return {'skills': rows, 'node_skills': extras, 'tool_links': tool_links,
+            'consistent': all(r['status'] == 'consistent' for r in rows)
+            and all(l.get('status') == 'ok' for l in tool_links)}
 
 
-STATUS_FIELDS = ('status', 'consistent', 'skills', 'node_skills', 'error', 'workspace', 'workspaces', 'checked_at')
+STATUS_FIELDS = ('status', 'consistent', 'skills', 'node_skills', 'tool_links', 'error', 'workspace', 'workspaces', 'checked_at')
 
 
 def snapshot_key(config):
@@ -152,10 +155,17 @@ class NodeStatus:
         return rows
 
 
+def default_data_dir():
+    env = os.environ.get('CONTROL_CENTER_STATE_DIR')
+    if env:
+        return Path(env).expanduser() / 'nodes-skills-manage'
+    return Path.home() / '.local/state/control-center/nodes-skills-manage'
+
+
 class Controller:
     def __init__(self, root=ROOT, data_dir=None, gateway=None, progress=None):
         self.root = Path(root)
-        self.sources = Sources(data_dir or self.root / '.private/nodes-skills-manage')
+        self.sources = Sources(data_dir or default_data_dir())
         self.status = NodeStatus(self.sources.base)
         self.gateway = gateway or Gateway(self.root)
         self.progress = progress or (lambda **fields: None)

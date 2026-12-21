@@ -1,31 +1,28 @@
 # control-center
 
-供 Claude Code 与 Codex 使用的节点控制 skills，实体在本仓库 `skills/`，入口服务器通过软链接全局加载，在任意目录启动 agent 都可用。节点全局 skills 由 `nodes-skills-manage` 从登记的上游来源拉取并分发。
+部署在入口服务器（`VM-SG:2c-4g`）、依托 Paseo 生态的多节点控制与 AI 偏好同步服务。在 Mac mini 开发、仅在 `VM-SG:2c-4g` 单点运行，仓库内不保存任何运行态数据或节点凭据。
 
-用途是给 coding agent 赋能：
+核心模块：
 
-- **Paseo 节点控制**：按名称定位已连接的节点，在其上启动、观察和管理 agent 任务。
-- **节点全局 skills 管理**：`nodes-skills-manage` 统一盘点和分发公共 skills，保留节点专属技能，支持目录迁移、链接检查和变更预览。
-- **Paseo 公共 Skills 界面**：[独立插件](plugins/nodes-skills-manage/README.md) 提供节点状态、仓库更新差异、快照更新和确认分发，与 agent 共用管理入口。
-- **Paseo 语音模式**：[MiniMax 语音合成转接](services/minimax-tts-shim/README.md) 让每个节点的语音模式用 MiniMax 朗读回复。
-- **研发上下文连通**：打通飞书、Linear、GitHub 等上下文，读写文档、issue 与消息，并关联到研发任务。
+- **Paseo 节点控制**（`skills/paseo-nodes-use`）：按名称定位经 Paseo relay 连接的内网/公网节点，执行任务、shell 与文件传输。
+- **节点全局 Skills 与工具软链管理**（`skills/nodes-skills-manage`）：统一盘点和分发公共 skills，保留节点专属技能，并自动校验/修复 Codex、Claude、Gemini（Antigravity）指向本机 `~/.agents/` 的软链（不覆盖各节点自己的 `AGENTS.md` 内容）。
+- **Paseo 公共 Skills 界面**（[独立插件](plugins/nodes-skills-manage/README.md)）：提供节点状态、上游更新差异、快照更新和确认分发，与 agent 共用 `controller.py`。
+- **节点侧可选服务**（[MiniMax 语音合成转接](services/minimax-tts-shim/README.md)）：按需安装在开启 Paseo 语音模式的节点，与控制面解耦。
 
 ## 目录设计
 
-```
-skills/<skill名>/SKILL.md             # 唯一源
+```text
+skills/<skill名>/SKILL.md             # 控制中心专用 skills 唯一源
+plugins/<插件名>/                      # Paseo 原生插件，独立于 Paseo 源码
+services/<服务名>/                     # 节点侧可选常驻服务
 AGENTS.md                             # 仓库约定
 CLAUDE.md                             # 指向 AGENTS.md
-plugins/<插件名>/                      # Paseo 原生插件，独立于 Paseo 源码
-services/<服务名>/                     # 配合 Paseo 在节点上常驻的本机服务
 ```
 
-- 仓库不设项目级 skills 目录。入口服务器为每个技能建两条软链接，Codex 读前者，Claude 读后者：
-  - `~/.agents/skills/<skill名> -> <仓库>/skills/<skill名>`
-  - `~/.claude/skills/<skill名> -> ../../.agents/skills/<skill名>`
-- 只在 `skills/` 里增删改；新增技能后补上述两条链接。这些技能用于控制其他节点，只装在入口服务器，不进公共分发集合。
-- `SKILL.md` 的 frontmatter 只写两边通用的 `name` 和 `description`，目录名与 `name` 一致。
-- 公开仓库，不存放节点地址、serverId、配对链接、token 等敏感信息，运行时从本机读取。
+- 仓库不设项目级 skills 目录，也不在仓内保存 `.private/` 运行态。`nodes-skills-manage` 运行态外置到 `CONTROL_CENTER_STATE_DIR`（默认 `~/.local/state/control-center`），节点清单与凭据从 `PASEO_DEPLOY_DIR`（默认 `~/paseo-deployment`）读取。
+- 入口服务器将控制面 skills 软链到 `~/.agents/skills/<skill名>`（并由 `nodes-skills-manage` 维护 Claude/Gemini 软链）；这些技能只装在控制中心，不进公共分发集合。
+- `SKILL.md` 的 frontmatter 只写通用的 `name` 和 `description`，目录名与 `name` 一致。
+- 公开仓库，不存放节点地址、serverId、配对链接、token 等敏感信息。
 
 ## 飞书
 

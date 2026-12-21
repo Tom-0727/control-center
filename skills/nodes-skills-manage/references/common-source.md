@@ -1,6 +1,6 @@
 # 公共来源
 
-控制中心 `.private/nodes-skills-manage/source.json`（`version: 2`）登记公共技能的上游来源列表和当前快照。加入维护只需登记来源；支持的分发格式由 `scripts/upstreams.py` 实现，不为单个提供方写专用代码。常规同步传入快照目录，不会访问上游。
+控制中心状态目录（默认 `~/.local/state/control-center/nodes-skills-manage`，可通过 `CONTROL_CENTER_STATE_DIR` 覆盖）下的 `source.json`（`version: 2`）登记公共技能的上游来源列表和当前快照。加入维护只需登记来源；支持的分发格式由 `scripts/upstreams.py` 实现，不为单个提供方写专用代码。常规同步传入快照目录，不会访问上游。
 
 ```json
 {
@@ -50,6 +50,6 @@
 
 ## 部署与所有权
 
-`.private/` 已被控制中心 Git 忽略；技能内容与本机快照状态不会混入管理工具代码。控制中心重新部署时需恢复或重新登记此来源配置。
+运行态与快照目录外置在仓库之外（默认 `~/.local/state/control-center/nodes-skills-manage`）；技能内容与本机快照状态不会混入控制中心代码仓。控制中心重新部署时需恢复或重新登记此来源配置。
 
 首次分发前确认这批技能的现有管理者：若 CC Switch、插件安装器、`lark-cli update` 等也管理同名技能目录，先整理所有权，避免后续更新互相覆盖。上游 README 中的其他安装方式是上游建议；本控制中心按用户已选择的 `nodes-skills-manage` 方案管理，不因此改回其他安装器。

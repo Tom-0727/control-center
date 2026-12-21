@@ -238,6 +238,28 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.controller.targets(['other'])
 
+    def test_default_data_dir_uses_state_env_and_home_fallback(self):
+        import controller as mod
+        with patch.dict('os.environ', {'CONTROL_CENTER_STATE_DIR': str(self.root / 'custom-state')}, clear=False):
+            self.assertEqual(mod.default_data_dir(), self.root / 'custom-state/nodes-skills-manage')
+        with patch.dict('os.environ', {}, clear=False):
+            with patch.object(mod.os, 'environ', {}):
+                self.assertEqual(mod.default_data_dir(), Path.home() / '.local/state/control-center/nodes-skills-manage')
+
+    def test_missing_tool_links_mark_node_inconsistent_and_heal_on_sync(self):
+        self.controller.sync({})
+        first_home = self.gateway.managers['first'].home
+        (first_home / '.gemini').mkdir()
+        (first_home / '.agents/AGENTS.md').write_text('# Local rules\n')
+        inspected = self.controller.inspect({})
+        first = {n['id']: n for n in inspected['nodes']}['first']
+        self.assertFalse(first['consistent'])
+        self.assertTrue(any(l['status'] == 'missing' for l in first['tool_links']))
+        synced = self.controller.sync({'node_ids': ['first']})
+        self.assertTrue(synced['complete'])
+        self.assertTrue((first_home / '.gemini/config/skills').is_symlink())
+        self.assertTrue((first_home / '.gemini/config/AGENTS.md').is_symlink())
+
 
 if __name__ == '__main__':
     unittest.main()

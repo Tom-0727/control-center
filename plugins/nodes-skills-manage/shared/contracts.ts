@@ -35,6 +35,8 @@ export const nodeSchema = z.object({
   consistent: z.boolean().optional(), stale: z.boolean().optional(), no_op: z.boolean().optional(), plan: planSchema.optional(),
   skills: z.array(z.object({name: z.string(), status: z.string()})).optional(),
   node_skills: z.array(z.object({name: z.string(), path: z.string(), scope: z.string()})).optional(),
+  tool_links: z.array(z.object({tool: z.string(), kind: z.string(), path: z.string(),
+    target: z.string(), status: z.string()})).optional(),
 });
 export const resultSchema = z.object({
   source: sourceSchema.optional(), nodes: z.array(nodeSchema).optional(),

@@ -90,20 +90,57 @@ def discard(path):
 def copy_entry(src, dest):
     if src.is_symlink():
         dest.symlink_to(os.readlink(src))
-    else:
+    elif src.is_dir():
         shutil.copytree(src, dest, symlinks=True)
+    else:
+        shutil.copy2(src, dest)
+
+
+def link_points_to(link_path, target_path):
+    if not link_path.is_symlink():
+        return False
+    raw = os.readlink(link_path)
+    resolved = os.path.normpath(raw if os.path.isabs(raw) else os.path.join(link_path.parent, raw))
+    if resolved == os.path.normpath(str(target_path)):
+        return True
+    return link_path.exists() and target_path.exists() and link_path.resolve() == target_path.resolve()
 
 
 class Manager:
     def __init__(self, home=None):
         self.home = Path(home).expanduser().resolve() if home else Path.home()
-        self.root = self.home / '.agents/skills'
-        self.claude = (Path(os.environ.get('CLAUDE_CONFIG_DIR', str(self.home / '.claude'))).expanduser()
-                       if home is None else self.home / '.claude') / 'skills'
-        self.codex = (Path(os.environ.get('CODEX_HOME', str(self.home / '.codex'))).expanduser()
-                      if home is None else self.home / '.codex') / 'skills'
+        self.agents_dir = self.home / '.agents'
+        self.root = self.agents_dir / 'skills'
+        self.agents_md = self.agents_dir / 'AGENTS.md'
+        self.claude_dir = (Path(os.environ.get('CLAUDE_CONFIG_DIR', str(self.home / '.claude'))).expanduser()
+                           if home is None else self.home / '.claude')
+        self.codex_dir = (Path(os.environ.get('CODEX_HOME', str(self.home / '.codex'))).expanduser()
+                          if home is None else self.home / '.codex')
+        self.gemini_dir = self.home / '.gemini'
+        self.claude = self.claude_dir / 'skills'
+        self.codex = self.codex_dir / 'skills'
+        self.gemini_config = self.gemini_dir / 'config'
         self.state_dir = self.home / '.local/state/nodes-skills-manage'
         self.state_file = self.state_dir / 'state.json'
+
+    def expected_tool_links(self, has_skills=None):
+        links = []
+        if has_skills is None:
+            has_skills = self.root.is_dir()
+        if self.gemini_dir.is_dir() and has_skills:
+            links.append({'tool': 'gemini', 'kind': 'skills',
+                          'path': self.gemini_config / 'skills', 'target': self.root, 'is_dir': True})
+        if self.agents_md.is_file():
+            if self.codex_dir.is_dir():
+                links.append({'tool': 'codex', 'kind': 'agents_md',
+                              'path': self.codex_dir / 'AGENTS.md', 'target': self.agents_md, 'is_dir': False})
+            if self.claude_dir.is_dir():
+                links.append({'tool': 'claude', 'kind': 'agents_md',
+                              'path': self.claude_dir / 'CLAUDE.md', 'target': self.agents_md, 'is_dir': False})
+            if self.gemini_dir.is_dir():
+                links.append({'tool': 'gemini', 'kind': 'agents_md',
+                              'path': self.gemini_config / 'AGENTS.md', 'target': self.agents_md, 'is_dir': False})
+        return links
 
     def state(self):
         if not exists(self.state_file):
@@ -143,8 +180,20 @@ class Manager:
             roots[key] = {'path': str(root), 'resolved_path': str(root.resolve()),
                           'exists': root.exists(), 'symlink': root.is_symlink(), 'skills': rows}
         missing = [n for n in state['managed'] if not exists(self.root / n)]
+        tool_links = []
+        for spec in self.expected_tool_links():
+            dest, target = spec['path'], spec['target']
+            if link_points_to(dest, target):
+                status = 'ok'
+            elif exists(dest):
+                status = 'conflict'
+            else:
+                status = 'missing'
+            tool_links.append({'tool': spec['tool'], 'kind': spec['kind'],
+                               'path': str(dest), 'target': str(target), 'status': status})
         return {'roots': roots, 'missing_managed': missing, 'state_file': str(self.state_file),
-                'managed': state['managed'], 'claude_configured': self.claude.parent.is_dir()}
+                'managed': state['managed'], 'claude_configured': self.claude.parent.is_dir(),
+                'tool_links': tool_links}
 
     def plan(self, args):
         before = self.state()
@@ -256,6 +305,15 @@ class Manager:
                     continue
                 actions.append({'op': 'remove', 'path': path})
             after['links'].pop(path, None)
+        for spec in self.expected_tool_links(has_skills=bool(desired) or self.root.is_dir()):
+            dest, target = spec['path'], spec['target']
+            if link_points_to(dest, target):
+                continue
+            if exists(dest):
+                conflicts.append({'path': str(dest), 'reason': 'existing file or link conflicts with tool link'})
+                continue
+            actions.append({'op': 'link', 'path': str(dest), 'target': str(target), 'is_dir': spec['is_dir']})
+
         plan = {'actions': actions, 'conflicts': conflicts, 'retained_common': sorted(obsolete - removed),
                 'state_changed': before != after,
                 'adoptions': sorted(n for n in incoming if n not in before['managed']
@@ -298,7 +356,8 @@ class Manager:
                     if action['op'] == 'copy':
                         os.replace(staged, dest)
                     elif action['op'] == 'link':
-                        dest.symlink_to(os.path.relpath(action['target'], dest.parent), target_is_directory=True)
+                        dest.symlink_to(os.path.relpath(action['target'], dest.parent),
+                                        target_is_directory=action.get('is_dir', True))
                 write_json(self.state_file, after)
             except Exception:
                 for dest, saved, had_old in reversed(completed):
