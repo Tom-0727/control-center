@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { overviewRpc, jobsRpc, startRpc, detailRpc, addSourceRpc, removeSourceRpc, sourceSpecSchema,
   type Job, type NodeRow, type Progress, type Source, type SourceSpec, type Start } from "../shared/contracts";
+import { parseUnifiedDiff } from "./diff";
 
 const labels: Record<string, string> = {
   consistent: "一致", missing: "缺失", conflict: "冲突", modified_locally: "本地修改", update_available: "待更新",
@@ -169,6 +170,46 @@ export function Skills({theme, layout, host}: PluginSurfaceProps) {
       : ["error", "conflict", "modified_locally", "verification_failed"].includes(status || "") ? c.statusDanger
       : status ? c.statusWarning : c.foregroundMuted;
     return <Text style={{...text, color, fontSize: 12}}>{status ? labels[status] || status : "未检查"}</Text>;
+  }
+  function DiffBlock({file}: {file: {path: string; diff: string; truncated: boolean}}) {
+    const {lines, additions, deletions} = parseUnifiedDiff(file.diff);
+    return <View style={{borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface0, overflow: "hidden"}}>
+      <View style={{flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: c.surface1, borderBottomWidth: 1, borderColor: c.border}}>
+        <Text selectable style={{...muted, fontSize: 12, flex: 1}}>{file.path}{file.truncated ? "（差异已截断）" : ""}</Text>
+        {(additions > 0 || deletions > 0) && <View style={{flexDirection: "row", gap: 8}}>
+          {additions > 0 && <Text style={{color: c.statusSuccess, fontFamily: "monospace", fontSize: 12, fontWeight: "600"}}>+{additions}</Text>}
+          {deletions > 0 && <Text style={{color: c.statusDanger, fontFamily: "monospace", fontSize: 12, fontWeight: "600"}}>-{deletions}</Text>}
+        </View>}
+      </View>
+      <ScrollView style={{maxHeight: 260}} nestedScrollEnabled>
+        <ScrollView horizontal contentContainerStyle={{minWidth: "100%"}}>
+          <View style={{minWidth: "100%", paddingVertical: 4}}>
+            {lines.map((line, idx) => {
+              if (line.kind === "hunk") {
+                return <View key={idx} style={{backgroundColor: c.surface1, paddingVertical: 3, paddingHorizontal: 10, borderTopWidth: idx === 0 ? 0 : 1, borderBottomWidth: 1, borderColor: c.border}}>
+                  <Text style={{...muted, fontFamily: "monospace", fontSize: 11}}>··· {line.header} ···</Text>
+                </View>;
+              }
+              if (line.kind === "meta") {
+                return <View key={idx} style={{paddingVertical: 6, paddingHorizontal: 10}}>
+                  <Text selectable style={{...muted, fontSize: 12}}>{line.text}</Text>
+                </View>;
+              }
+              const isAdd = line.kind === "add";
+              const isRemove = line.kind === "remove";
+              const rowBg = isAdd ? "rgba(34, 197, 94, 0.14)" : isRemove ? "rgba(239, 68, 68, 0.14)" : "transparent";
+              const barColor = isAdd ? c.statusSuccess : isRemove ? c.statusDanger : "transparent";
+              const gutterColor = isAdd ? c.statusSuccess : isRemove ? c.statusDanger : c.foregroundMuted;
+              const lineNo = isAdd ? line.newLine : isRemove ? line.oldLine : line.newLine;
+              return <View key={idx} style={{flexDirection: "row", alignItems: "flex-start", backgroundColor: rowBg, borderLeftWidth: 3, borderLeftColor: barColor, paddingVertical: 1.5, paddingRight: 10}}>
+                <Text style={{width: 36, textAlign: "right", paddingRight: 8, color: gutterColor, fontFamily: "monospace", fontSize: 11, lineHeight: 18, opacity: isAdd || isRemove ? 0.9 : 0.6}}>{lineNo ?? ""}</Text>
+                <Text selectable style={{flex: 1, color: isAdd || isRemove ? c.foreground : c.foregroundMuted, fontFamily: "monospace", fontSize: 12, lineHeight: 18}}>{line.text || " "}</Text>
+              </View>;
+            })}
+          </View>
+        </ScrollView>
+      </ScrollView>
+    </View>;
   }
   function NodeDetails({node}: {node: NodeRow}) {
     return <View style={{gap: 8}}>
@@ -340,10 +381,8 @@ export function Skills({theme, layout, host}: PluginSurfaceProps) {
         {current.result?.changes && <>
           <Text style={text}>候选版本：{current.result.revision?.slice(0, 12)} · {current.result.changes.length} 个技能有变化</Text>
           {current.result.changes.map(change => <View key={change.name} style={{gap: 8}}>
-            <Text style={{...text, fontWeight: "600", color: change.kind === "removed" ? c.statusDanger : c.foreground}}>{labels[change.kind]} · {change.name}{change.source ? ` · ${sourceOf(change.source) ? sourceName(sourceOf(change.source)!) : change.source}` : ""}</Text>
-            {change.files.map(file => <View key={file.path} style={{gap: 4}}><Text style={muted}>{file.path}{file.truncated ? "（差异已截断）" : ""}</Text>
-              <ScrollView horizontal style={{maxHeight: 220, backgroundColor: c.surface0, padding: 10}}><Text selectable style={{...text, fontFamily: "monospace", fontSize: 12}}>{file.diff}</Text></ScrollView>
-            </View>)}
+            <Text style={{...text, fontWeight: "600", color: change.kind === "added" ? c.statusSuccess : change.kind === "removed" ? c.statusDanger : c.foreground}}>{labels[change.kind]} · {change.name}{change.source ? ` · ${sourceOf(change.source) ? sourceName(sourceOf(change.source)!) : change.source}` : ""}</Text>
+            {change.files.map(file => <DiffBlock key={file.path} file={file} />)}
           </View>)}
           {current.action === "check-update" && current.result.revision !== source?.revision && !current.appliedBy && <>
             <Text style={muted}>更新技能库后，再选择节点同步。</Text>
