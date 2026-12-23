@@ -131,17 +131,24 @@ def fetch_git(spec, into, pins=None):
         base = (checkout / spec['path']).resolve()
         if not (base == checkout.resolve() or checkout.resolve() in base.parents) or not base.is_dir():
             raise ValueError('来源 ' + spec['id'] + ' 的技能目录缺失或位于仓库之外')
-        found = skills.discover(base)
-        if spec['skills'] == '*':
-            stray = [p.name for p in base.iterdir()
-                     if p.is_dir() and not p.name.startswith('.') and p.name not in found]
-            if stray:
-                raise ValueError('来源 ' + spec['id'] + ' 的目录含非技能子目录（' + ', '.join(stray)
-                                 + '），请设置 path 或列出 skills')
+        if (base / 'SKILL.md').is_file():
+            root_name = frontmatter_name(base / 'SKILL.md')
+            if not root_name:
+                raise ValueError('来源 ' + spec['id'] + ' 的 SKILL.md 缺少 name')
+            skills.valid_name(root_name)
+            found = {root_name: base}
+        else:
+            found = skills.discover(base)
+            if spec['skills'] == '*':
+                stray = [p.name for p in base.iterdir()
+                         if p.is_dir() and not p.name.startswith('.') and p.name not in found]
+                if stray:
+                    raise ValueError('来源 ' + spec['id'] + ' 的目录含非技能子目录（' + ', '.join(stray)
+                                     + '），请设置 path 或列出 skills')
         names = select(spec, found)
         for name in names:
             skills.valid_name(name)
-            shutil.copytree(found[name], into / name, symlinks=True)
+            shutil.copytree(found[name], into / name, symlinks=True, ignore=shutil.ignore_patterns('.git'))
             skills.tree(into / name)
         return {name: commit for name in names}
 

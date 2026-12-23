@@ -213,6 +213,24 @@ class MultiSourceTests(unittest.TestCase):
                                    'skills': ['review']}, self.root / 'out-b')
         self.assertEqual(list(fetched), ['review'])
 
+    def test_git_single_skill_at_repo_root_excludes_dot_git(self):
+        single = self.root / 'single-skill'
+        single.mkdir()
+        subprocess.run(['git', 'init', '-b', 'main'], cwd=single, check=True, capture_output=True)
+        (single / 'SKILL.md').write_bytes(skill_md('solo-skill'))
+        (single / 'scripts').mkdir()
+        (single / 'scripts/run.sh').write_text('echo hi\n')
+        subprocess.run(['git', 'add', '.'], cwd=single, check=True, capture_output=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=t@e.com', 'commit', '-m', 'init'],
+                       cwd=single, check=True, capture_output=True)
+        out = self.root / 'out-single'
+        out.mkdir()
+        fetched = upstreams.fetch({'id': 'solo', 'type': 'git', 'url': str(single), 'ref': 'main'}, out)
+        self.assertEqual(list(fetched), ['solo-skill'])
+        self.assertTrue((out / 'solo-skill/SKILL.md').is_file())
+        self.assertTrue((out / 'solo-skill/scripts/run.sh').is_file())
+        self.assertFalse((out / 'solo-skill/.git').exists())
+
 
 if __name__ == '__main__':
     unittest.main()
