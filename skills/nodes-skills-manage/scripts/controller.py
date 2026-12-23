@@ -72,14 +72,16 @@ def compare(config, inventory):
         if actual:
             if actual.get('error') or actual.get('kind') != 'directory':
                 status = 'conflict'
-            elif actual.get('scope') == 'local' or actual.get('modified'):
+            elif actual.get('scope') == 'local':
                 status = 'modified_locally'
-            elif actual.get('digest') != expected_row['digest']:
-                status = 'update_available' if actual.get('scope') == 'common' else 'conflict'
-            elif actual.get('scope') != 'common':
-                status = 'needs_registration'
+            elif actual.get('digest') == expected_row['digest']:
+                status = 'consistent' if actual.get('scope') == 'common' else 'needs_registration'
+            elif actual.get('modified'):
+                status = 'modified_locally'
+            elif actual.get('scope') == 'common':
+                status = 'update_available'
             else:
-                status = 'consistent'
+                status = 'conflict'
         if status == 'consistent':
             canonical = actual['path']
             if inventory.get('claude_configured'):

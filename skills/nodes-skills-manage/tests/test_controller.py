@@ -260,6 +260,21 @@ class ControllerTests(unittest.TestCase):
         self.assertTrue((first_home / '.gemini/config/skills').is_symlink())
         self.assertTrue((first_home / '.gemini/config/AGENTS.md').is_symlink())
 
+    def test_byte_identical_common_skill_is_consistent_even_with_stale_node_record(self):
+        self.controller.sync({})
+        first_home = self.gateway.managers['first'].home
+        state_file = first_home / '.local/state/nodes-skills-manage/state.json'
+        state = json.loads(state_file.read_text())
+        state['managed']['review']['digest'] = '0' * 64
+        state_file.write_text(json.dumps(state))
+        inspected = self.controller.inspect({'node_ids': ['first']})
+        first = inspected['nodes'][0]
+        self.assertTrue(first['consistent'])
+        self.assertEqual({s['name']: s['status'] for s in first['skills']}['review'], 'consistent')
+        synced = self.controller.sync({'node_ids': ['first']})
+        self.assertTrue(synced['complete'])
+        self.assertTrue(synced['nodes'][0]['no_op'])
+
 
 if __name__ == '__main__':
     unittest.main()

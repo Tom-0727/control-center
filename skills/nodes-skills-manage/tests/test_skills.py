@@ -327,6 +327,17 @@ print(json.dumps({'event': 'result', 'sha256': 'sha256:' + hashlib.sha256(data).
         self.assertTrue(data['result']['applied'])
         self.assertEqual(skills.digest(self.manager.root / 'review'), skills.digest(src))
 
+    def test_locally_edited_skill_matching_incoming_source_reconciles_without_conflict(self):
+        self.make_skill(self.source, body='v1')
+        self.sync('--apply')
+        (self.manager.root / 'review/SKILL.md').write_text('---\nname: review\ndescription: d\n---\nv2\n')
+        (self.source / 'review/SKILL.md').write_text('---\nname: review\ndescription: d\n---\nv2\n')
+        result = self.sync('--apply')
+        self.assertEqual(result['conflicts'], [])
+        self.assertEqual(result['actions'], [])
+        self.assertTrue(result['state_changed'])
+        self.assertEqual(self.manager.state()['managed']['review']['digest'], skills.digest(self.source / 'review'))
+
 
 if __name__ == '__main__':
     unittest.main()

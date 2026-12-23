@@ -235,7 +235,7 @@ class Manager:
                     continue
                 if exists(dest):
                     current = digest(dest)
-                    if record and current != record['digest']:
+                    if record and current != record['digest'] and current != new_hash:
                         conflicts.append({'name': name, 'reason': 'modified on node'})
                         continue
                     if not record and (current != new_hash or (scope == 'common' and not args.adopt)):
